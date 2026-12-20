@@ -36,7 +36,7 @@ class AlertsScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      'SYSTEM.CORE',
+                      'CodeNeo',
                       style: AppTypography.labelSmall.copyWith(
                         color: AppColors.outline,
                       ),
@@ -59,77 +59,29 @@ class AlertsScreen extends StatelessWidget {
                 delegate: SliverChildListDelegate([
                   const SizedBox(height: 8),
 
-                  // Title
+                  Text('CONTEST ALERTS', style: AppTypography.headlineSmall),
+                  const SizedBox(height: 8),
                   Text(
-                    'ALERTS\nCONFIG',
-                    style: AppTypography.displaySmall,
+                    'Choose when to get reminders on this device.',
+                    style: AppTypography.bodyMedium,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'SYSTEM NOTIFICATION ENGINE  V.2.5.2',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.outline,
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  // Destination Protocols
-                  SurfaceCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'DESTINATION PROTOCOLS',
-                          style: AppTypography.labelMedium.copyWith(
-                            color: AppColors.outline,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        _ProtocolChip(
-                          icon: Icons.notifications_outlined,
-                          label: 'PUSH',
-                          isActive: true,
-                        ),
-                        const SizedBox(height: 8),
-                        _ProtocolChip(
-                          icon: Icons.email_outlined,
-                          label: 'EMAIL',
-                          isActive: false,
-                        ),
-                        const SizedBox(height: 8),
-                        _ProtocolChip(
-                          icon: Icons.sms_outlined,
-                          label: 'SMS',
-                          isActive: false,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Only PUSH channel is active for contest alerts. Email & SMS coming in future updates.',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.outlineVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
+                  const SizedBox(height: 20),
                   // Master Status
                   SurfaceCard(
-                    color: settings.masterEnabled
-                        ? AppColors.surfaceContainerHigh
-                        : AppColors.surfaceContainerLow,
+                    color:
+                        settings.masterEnabled
+                            ? AppColors.surfaceContainerHigh
+                            : AppColors.surfaceContainerLow,
                     child: Column(
                       children: [
                         Icon(
                           settings.masterEnabled
                               ? Icons.sensors
                               : Icons.sensors_off,
-                          color: settings.masterEnabled
-                              ? AppColors.primary
-                              : AppColors.outline,
+                          color:
+                              settings.masterEnabled
+                                  ? AppColors.primary
+                                  : AppColors.outline,
                           size: 32,
                         ),
                         const SizedBox(height: 8),
@@ -143,9 +95,10 @@ class AlertsScreen extends StatelessWidget {
                         Text(
                           settings.masterEnabled ? 'ACTIVE' : 'INACTIVE',
                           style: AppTypography.headlineMedium.copyWith(
-                            color: settings.masterEnabled
-                                ? AppColors.primary
-                                : AppColors.outline,
+                            color:
+                                settings.masterEnabled
+                                    ? AppColors.primary
+                                    : AppColors.outline,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -155,12 +108,12 @@ class AlertsScreen extends StatelessWidget {
                             settingsProv.updateSetting((s) {
                               s.masterEnabled = val;
                             });
-                            
+
                             // Ask for notification permissions if the user is turning them on
                             if (val) {
-                              await NotificationService().requestPermissions();
+                              await contestProv.requestAlertPermissions();
                             }
-                            
+
                             contestProv.rescheduleNotifications(
                               settingsProv.settings,
                             );
@@ -174,29 +127,19 @@ class AlertsScreen extends StatelessWidget {
 
                   const SizedBox(height: 24),
 
-                  // Timing section header
-                  Row(
-                    children: [
-                      Text(
-                        'ALERT TIMING',
-                        style: AppTypography.labelLarge,
+                  if (contestProv.alertWarning != null)
+                    Text(
+                      contestProv.alertWarning!,
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.error,
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'REMINDER BAND M',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.outline,
-                        ),
-                      ),
-                    ],
-                  ),
-
+                    ),
+                  Text('REMIND ME', style: AppTypography.labelLarge),
                   const SizedBox(height: 16),
-
                   // Timing toggles
                   _TimingToggle(
                     title: '1 DAY PRIOR',
-                    subtitle: 'Intelligence gathering',
+                    subtitle: '24 hours before start',
                     value: settings.dayBefore,
                     enabled: settings.masterEnabled,
                     onChanged: (val) {
@@ -208,7 +151,7 @@ class AlertsScreen extends StatelessWidget {
                   ),
                   _TimingToggle(
                     title: '12 HOURS PRIOR',
-                    subtitle: 'System checkpoint',
+                    subtitle: '12 hours before start',
                     value: settings.twelveHours,
                     enabled: settings.masterEnabled,
                     onChanged: (val) {
@@ -220,7 +163,7 @@ class AlertsScreen extends StatelessWidget {
                   ),
                   _TimingToggle(
                     title: '5 HOURS PRIOR',
-                    subtitle: 'Combat readiness',
+                    subtitle: 'Five hours before start',
                     value: settings.fiveHours,
                     enabled: settings.masterEnabled,
                     onChanged: (val) {
@@ -232,7 +175,7 @@ class AlertsScreen extends StatelessWidget {
                   ),
                   _TimingToggle(
                     title: '1 HOUR PRIOR',
-                    subtitle: 'Deployment ready',
+                    subtitle: 'One hour before start',
                     value: settings.oneHour,
                     enabled: settings.masterEnabled,
                     onChanged: (val) {
@@ -244,7 +187,7 @@ class AlertsScreen extends StatelessWidget {
                   ),
                   _TimingToggle(
                     title: '30 MINS PRIOR',
-                    subtitle: 'Going into protocol',
+                    subtitle: 'Half an hour before start',
                     value: settings.thirtyMinutes,
                     enabled: settings.masterEnabled,
                     onChanged: (val) {
@@ -292,7 +235,7 @@ class AlertsScreen extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                'Immediate presence is required',
+                                'When the contest goes live',
                                 style: AppTypography.bodySmall.copyWith(
                                   color: AppColors.onSurfaceVariant,
                                 ),
@@ -302,16 +245,17 @@ class AlertsScreen extends StatelessWidget {
                         ),
                         NothingToggle(
                           value: settings.contestStart,
-                          onChanged: settings.masterEnabled
-                              ? (val) {
-                                  settingsProv.updateSetting(
-                                    (s) => s.contestStart = val,
-                                  );
-                                  contestProv.rescheduleNotifications(
-                                    settingsProv.settings,
-                                  );
-                                }
-                              : (_) {},
+                          onChanged:
+                              settings.masterEnabled
+                                  ? (val) {
+                                    settingsProv.updateSetting(
+                                      (s) => s.contestStart = val,
+                                    );
+                                    contestProv.rescheduleNotifications(
+                                      settingsProv.settings,
+                                    );
+                                  }
+                                  : (_) {},
                         ),
                       ],
                     ),
@@ -320,13 +264,10 @@ class AlertsScreen extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   // Platform priority
-                  Text(
-                    'PLATFORM PRIORITY',
-                    style: AppTypography.labelLarge,
-                  ),
+                  Text('PLATFORMS', style: AppTypography.labelLarge),
                   const SizedBox(height: 4),
                   Text(
-                    'ENABLE_ALERTS_PER_PLATFORM',
+                    'Choose which platforms can send reminders.',
                     style: AppTypography.labelSmall.copyWith(
                       color: AppColors.outline,
                     ),
@@ -345,6 +286,7 @@ class AlertsScreen extends StatelessWidget {
                             settingsProv.updateSetting((s) {
                               s.leetcodeEnabled = !s.leetcodeEnabled;
                             });
+                            contestProv.rescheduleNotifications(settings);
                           },
                         ),
                       ),
@@ -359,6 +301,7 @@ class AlertsScreen extends StatelessWidget {
                             settingsProv.updateSetting((s) {
                               s.codeforcesEnabled = !s.codeforcesEnabled;
                             });
+                            contestProv.rescheduleNotifications(settings);
                           },
                         ),
                       ),
@@ -377,6 +320,7 @@ class AlertsScreen extends StatelessWidget {
                             settingsProv.updateSetting((s) {
                               s.codechefEnabled = !s.codechefEnabled;
                             });
+                            contestProv.rescheduleNotifications(settings);
                           },
                         ),
                       ),
@@ -385,25 +329,42 @@ class AlertsScreen extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 32),
-                  
+
                   // Test Notification Button
                   Center(
                     child: OutlinedButton.icon(
                       onPressed: () async {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Test notification scheduled in 5 seconds... go to home screen!'),
-                            backgroundColor: AppColors.surfaceContainerHigh,
-                          ),
-                        );
-                        await NotificationService().testNotification();
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await NotificationService().testNotification(
+                            preview: contestProv.nextContest,
+                          );
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Test scheduled for 5 seconds from now.',
+                              ),
+                            ),
+                          );
+                        } catch (_) {
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Check notification permissions and try again.',
+                              ),
+                            ),
+                          );
+                        }
                       },
                       icon: const Icon(Icons.bug_report_outlined),
                       label: const Text('SEND TEST NOTIFICATION'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
                         side: const BorderSide(color: AppColors.primary),
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 12,
+                        ),
                       ),
                     ),
                   ),
@@ -415,55 +376,6 @@ class AlertsScreen extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _ProtocolChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool isActive;
-
-  const _ProtocolChip({
-    required this.icon,
-    required this.label,
-    required this.isActive,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: isActive
-            ? AppColors.surfaceContainerHighest
-            : AppColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: isActive ? AppColors.primary : AppColors.outline),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: AppTypography.labelMedium.copyWith(
-              color: isActive ? AppColors.primary : AppColors.outline,
-            ),
-          ),
-          if (isActive) ...[
-            const SizedBox(width: 8),
-            Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.success,
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -497,9 +409,7 @@ class _TimingToggle extends StatelessWidget {
                   title,
                   style: AppTypography.titleSmall.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: enabled
-                        ? AppColors.onSurface
-                        : AppColors.outline,
+                    color: enabled ? AppColors.onSurface : AppColors.outline,
                   ),
                 ),
                 Text(
@@ -544,9 +454,10 @@ class _PlatformToggleChip extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: isActive
-              ? AppColors.surfaceContainerHigh
-              : AppColors.surfaceContainerLow,
+          color:
+              isActive
+                  ? AppColors.surfaceContainerHigh
+                  : AppColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

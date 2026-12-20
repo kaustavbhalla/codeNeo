@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../../core/constants/api_constants.dart';
 import '../../core/utils/platform_utils.dart';
 import '../models/contest.dart';
+import '../models/codeforces_activity.dart';
 import '../models/user_profile.dart';
 
 /// Codeforces REST API client.
@@ -13,38 +14,36 @@ class CodeforcesService {
 
   /// Fetch all contests (upcoming + past).
   Future<List<Contest>> fetchContests() async {
-    try {
-      final response = await _client.get(
-        Uri.parse('${ApiConstants.cfContestList}?gym=false'),
-      );
+    final response = await _client.get(
+      Uri.parse('${ApiConstants.cfContestList}?gym=false'),
+    );
 
-      if (response.statusCode != 200) return [];
-
-      final data = jsonDecode(response.body);
-      if (data['status'] != 'OK') return [];
-
-      final results = data['result'] as List;
-      return results.map<Contest>((c) {
-        final phase = _mapPhase(c['phase'] as String);
-        final startTimeSeconds = c['startTimeSeconds'] as int? ?? 0;
-        final durationSeconds = c['durationSeconds'] as int? ?? 0;
-
-        return Contest(
-          id: 'cf_${c['id']}',
-          name: c['name'] as String,
-          platform: Platform.codeforces,
-          startTime: DateTime.fromMillisecondsSinceEpoch(
-            startTimeSeconds * 1000,
-            isUtc: true,
-          ),
-          duration: Duration(seconds: durationSeconds),
-          url: '${ApiConstants.cfContestUrl}/${c['id']}',
-          phase: phase,
-        );
-      }).toList();
-    } catch (e) {
-      return [];
+    if (response.statusCode != 200) {
+      throw const FormatException('Contest feed unavailable');
     }
+
+    final data = jsonDecode(response.body);
+    if (data['status'] != 'OK') {
+      throw const FormatException('Contest feed unavailable');
+    }
+
+    final results = data['result'] as List;
+    return results.map<Contest>((c) {
+      final startTimeSeconds = c['startTimeSeconds'] as int;
+      final durationSeconds = c['durationSeconds'] as int;
+
+      return Contest(
+        id: 'cf_${c['id']}',
+        name: c['name'] as String,
+        platform: Platform.codeforces,
+        startTime: DateTime.fromMillisecondsSinceEpoch(
+          startTimeSeconds * 1000,
+          isUtc: true,
+        ),
+        duration: Duration(seconds: durationSeconds),
+        url: '${ApiConstants.cfContestUrl}/${c['id']}',
+      );
+    }).toList();
   }
 
   /// Fetch user information (rating, rank, etc.)
@@ -96,29 +95,30 @@ class CodeforcesService {
       final submissions = data['result'] as List;
       final solved = <String>{};
       final calendar = <DateTime, int>{};
+      final events = <CodeforcesEvent>[];
       int accepted = 0;
       int judged = 0;
       for (final s in submissions) {
+        final verdict = s['verdict'];
+        String? solvedKey;
+        if (verdict == 'OK') {
+          accepted++;
+          final problem = s['problem'];
+          solvedKey =
+              '${problem['contestId'] ?? problem['problemsetName']}-${problem['index']}';
+          solved.add(solvedKey);
+        }
+        if (verdict != null && verdict != 'TESTING' && verdict != 'SKIPPED') {
+          judged++;
+        }
         final timestamp = s['creationTimeSeconds'] as int?;
         if (timestamp != null) {
+          events.add(CodeforcesEvent(timestamp, solvedKey));
+          // Keep the weekly submission report in UTC.
           final date = ActivityData.day(
             DateTime.fromMillisecondsSinceEpoch(timestamp * 1000, isUtc: true),
           );
           calendar.update(date, (count) => count + 1, ifAbsent: () => 1);
-        }
-        // Pending and skipped submissions have no final judged outcome.
-        if (s['verdict'] == null ||
-            s['verdict'] == 'TESTING' ||
-            s['verdict'] == 'SKIPPED') {
-          continue;
-        }
-        judged++;
-        if (s['verdict'] == 'OK') {
-          accepted++;
-          final problem = s['problem'];
-          final key =
-              '${problem['contestId'] ?? problem['problemsetName']}-${problem['index']}';
-          solved.add(key);
         }
       }
       return (
@@ -126,6 +126,7 @@ class CodeforcesService {
         stats: SubmissionStats(accepted: accepted, total: judged),
         activity: ActivityData(
           submissionCalendar: calendar,
+          codeforcesEvents: events,
           totalActiveDays: calendar.length,
         ),
       );
@@ -163,19 +164,6 @@ class CodeforcesService {
       }).toList();
     } catch (e) {
       return [];
-    }
-  }
-
-  ContestPhase _mapPhase(String phase) {
-    switch (phase) {
-      case 'BEFORE':
-        return ContestPhase.upcoming;
-      case 'CODING':
-      case 'PENDING_SYSTEM_TEST':
-      case 'SYSTEM_TEST':
-        return ContestPhase.running;
-      default:
-        return ContestPhase.finished;
     }
   }
 }

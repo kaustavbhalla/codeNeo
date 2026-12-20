@@ -45,16 +45,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
               // Header
               Text(
-                'SYSTEM.INIT',
+                'CodeNeo',
                 style: AppTypography.labelMedium.copyWith(
                   color: AppColors.outline,
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                'CONFIGURE\nIDENTITY',
-                style: AppTypography.displayMedium,
-              ),
+              Text('LINK YOUR\nPROFILES', style: AppTypography.displayMedium),
               const SizedBox(height: 12),
               Text(
                 'Link your competitive programming profiles to track contests, ratings, and performance across platforms.',
@@ -143,21 +140,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       borderRadius: BorderRadius.circular(100),
                     ),
                   ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.onPrimary,
+                  child:
+                      _isLoading
+                          ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.onPrimary,
+                            ),
+                          )
+                          : Text(
+                            'GET STARTED',
+                            style: AppTypography.labelLarge.copyWith(
+                              color: AppColors.onPrimary,
+                            ),
                           ),
-                        )
-                      : Text(
-                          'INITIALIZE SYSTEM',
-                          style: AppTypography.labelLarge.copyWith(
-                            color: AppColors.onPrimary,
-                          ),
-                        ),
                 ),
               ),
 
@@ -190,6 +188,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final navigator = Navigator.of(context);
 
     await settingsProvider.saveHandles(handles);
+    if (!mounted) return;
+    await contestProvider.requestAlertPermissions();
+    if (!mounted) return;
 
     // Set handles (sync, no notifyListeners during build)
     profileProvider.setHandles(handles);
@@ -200,7 +201,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // Fire data fetches after navigation is complete
     Future.microtask(() {
       profileProvider.fetchAllProfiles();
-      contestProvider.fetchContests();
+      contestProvider.fetchContests(settingsProvider.settings);
     });
   }
 }
@@ -234,9 +235,10 @@ class _HandleInput extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isActive
-            ? AppColors.surfaceContainerHigh
-            : AppColors.surfaceContainer,
+        color:
+            isActive
+                ? AppColors.surfaceContainerHigh
+                : AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -269,9 +271,7 @@ class _HandleInput extends StatelessWidget {
             },
             child: TextField(
               controller: controller,
-              style: AppTypography.bodyLarge.copyWith(
-                color: AppColors.primary,
-              ),
+              style: AppTypography.bodyLarge.copyWith(color: AppColors.primary),
               decoration: InputDecoration(
                 hintText: hint,
                 hintStyle: AppTypography.bodyMedium.copyWith(
@@ -285,10 +285,7 @@ class _HandleInput extends StatelessWidget {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: accentColor,
-                    width: 2,
-                  ),
+                  borderSide: BorderSide(color: accentColor, width: 2),
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,

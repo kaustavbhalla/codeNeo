@@ -1,91 +1,162 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/models/contest.dart';
 import '../data/models/notification_settings.dart';
 import '../data/repositories/contest_repository.dart';
+import '../data/services/contest_actions.dart';
 import '../data/services/notification_service.dart';
 import '../core/utils/platform_utils.dart';
 
-/// State management for contests.
 class ContestProvider extends ChangeNotifier {
   final ContestRepository _repository;
-  final NotificationService _notificationService;
+  final NotificationService _notifications;
+  final _feeds = <Platform, ContestFeed>{};
+  final failed = <Platform>{};
+  final _preferences = <String, bool>{};
+  bool _loading = false;
+  bool _disposed = false;
+  void _changed() {
+    if (!_disposed) super.notifyListeners();
+  }
 
-  List<Contest> _contests = [];
-  bool _isLoading = false;
-  String? _error;
-  Platform? _filterPlatform;
+  Platform? _filter;
+  NotificationSettings _settings = NotificationSettings();
+  String? alertWarning;
+  Future<void> _queue = Future.value();
+  Timer? _transition;
 
   ContestProvider({
     ContestRepository? repository,
     NotificationService? notificationService,
-  })  : _repository = repository ?? ContestRepository(),
-        _notificationService = notificationService ?? NotificationService();
+  }) : _repository = repository ?? ContestRepository(),
+       _notifications = notificationService ?? NotificationService();
 
-  List<Contest> get contests => _filterPlatform == null
-      ? _contests
-      : _contests.where((c) => c.platform == _filterPlatform).toList();
-
+  List<Contest> get _all =>
+      _feeds.values.expand((f) => f.contests).toList()
+        ..sort((a, b) => a.startTime.compareTo(b.startTime));
+  List<Contest> get contests =>
+      _all.where((c) => _filter == null || c.platform == _filter).toList();
   List<Contest> get upcomingContests =>
-      contests.where((c) => c.isUpcoming || c.isRunning).toList();
-
+      contests.where((c) => !c.isFinished).toList();
   List<Contest> get pastContests =>
-      contests.where((c) => c.isFinished).toList();
-
+      contests.reversed.where((c) => c.isFinished).toList();
   Contest? get nextContest =>
-      upcomingContests.isNotEmpty ? upcomingContests.first : null;
-
-  bool get isLoading => _isLoading;
-  String? get error => _error;
-  Platform? get filterPlatform => _filterPlatform;
-
-  int get totalUpcoming => upcomingContests.length;
-
+      upcomingContests.where((c) => c.isUpcoming).firstOrNull ??
+      upcomingContests.firstOrNull;
+  bool get isLoading => _loading;
+  Platform? get filterPlatform => _filter;
+  DateTime? updated(Platform platform) => _feeds[platform]?.updated;
   void setFilter(Platform? platform) {
-    _filterPlatform = platform;
-    notifyListeners();
+    _filter = platform;
+    _changed();
   }
 
-  /// Fetch all contests from all platforms.
-  Future<void> fetchContests() async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      _contests = await _repository.fetchAllContests();
-    } catch (e) {
-      _error = 'Failed to fetch contests: $e';
+  Future<void> fetchContests([NotificationSettings? settings]) async {
+    if (settings != null) _settings = settings;
+    if (_loading) return;
+    _loading = true;
+    _changed();
+    await Future.wait(
+      Platform.values.map((p) async {
+        if (!_feeds.containsKey(p)) {
+          final cached = await _repository.cached(p);
+          if (cached != null) {
+            _feeds[p] = cached;
+            _changed();
+          }
+        }
+        try {
+          final feed = await _repository.refresh(p);
+          for (final c in feed.contests) {
+            c.notificationsEnabled =
+                _preferences[c.notificationKey] ?? c.notificationsEnabled;
+          }
+          _feeds[p] = feed;
+          failed.remove(p);
+        } catch (_) {
+          failed.add(p);
+        }
+        _changed();
+      }),
+    );
+    if (_disposed) return;
+    _loading = false;
+    _trackTransitions();
+    _changed();
+    if (_feeds.isNotEmpty) {
+      unawaited(
+        ContestActions.updateWidget(_all).catchError((Object error) {
+          debugPrint('Widget refresh failed: $error');
+        }),
+      );
     }
-
-    _isLoading = false;
-    notifyListeners();
+    await rescheduleNotifications(_settings);
   }
 
-  /// Toggle notification for a specific contest.
+  Future<void> requestAlertPermissions() async {
+    try {
+      await _notifications.requestPermissions();
+    } catch (error) {
+      debugPrint('Permissions unavailable: $error');
+    }
+  }
+
+  void _trackTransitions() {
+    _transition?.cancel();
+    final now = DateTime.now();
+    final dates =
+        _all
+            .expand((c) => [c.startTime, c.endTime])
+            .where((time) => time.isAfter(now))
+            .toList()
+          ..sort();
+    if (dates.isEmpty) return;
+    _transition = Timer(
+      dates.first.difference(now) + const Duration(milliseconds: 50),
+      () {
+        _changed();
+        _trackTransitions();
+      },
+    );
+  }
+
   Future<void> toggleContestNotification(
     Contest contest,
     NotificationSettings settings,
   ) async {
     contest.notificationsEnabled = !contest.notificationsEnabled;
+    _preferences[contest.notificationKey] = contest.notificationsEnabled;
+    _changed();
     await _repository.saveNotificationPref(
       contest,
       contest.notificationsEnabled,
     );
-
-    if (contest.notificationsEnabled) {
-      await _notificationService.scheduleContestNotifications(
-        contest,
-        settings,
-      );
-    } else {
-      await _notificationService.cancelContestNotifications(contest);
-    }
-
-    notifyListeners();
+    await rescheduleNotifications(settings);
   }
 
-  /// Reschedule all notifications based on current settings.
-  Future<void> rescheduleNotifications(NotificationSettings settings) async {
-    await _notificationService.rescheduleAll(_contests, settings);
+  Future<void> rescheduleNotifications(NotificationSettings settings) {
+    _settings = settings;
+    // Serialize changes so an older refresh cannot undo a newer toggle.
+    return _queue = _queue.then((_) async {
+      try {
+        alertWarning = await _notifications.reconcile(
+          _all,
+          NotificationSettings.fromJson(_settings.toJson()),
+          _feeds.keys.toSet(),
+        );
+      } catch (error) {
+        alertWarning =
+            'Some reminders could not be updated. Check permissions and refresh.';
+        debugPrint('Scheduling failed: $error');
+      }
+      _changed();
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _transition?.cancel();
+    super.dispose();
   }
 }

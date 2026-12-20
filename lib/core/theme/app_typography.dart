@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
-/// Typography system pairing Space Grotesk (headlines/labels) with Inter (body).
+/// Typography system pairing Space Grotesk (headlines/labels) with system font (body).
 /// Space Grotesk: utilitarian, technical, dot-matrix aesthetic.
-/// Inter: neutral clarity, maximum readability.
+/// system font: neutral clarity, maximum readability.
 class AppTypography {
   AppTypography._();
 
   // ─── Display (Space Grotesk) ───
-  static TextStyle displayLarge = GoogleFonts.spaceGrotesk(
+  static TextStyle displayLarge = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 56,
     fontWeight: FontWeight.w700,
     letterSpacing: -1.12,
@@ -17,7 +17,8 @@ class AppTypography {
     color: AppColors.primary,
   );
 
-  static TextStyle displayMedium = GoogleFonts.spaceGrotesk(
+  static TextStyle displayMedium = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 44,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.88,
@@ -25,7 +26,8 @@ class AppTypography {
     color: AppColors.primary,
   );
 
-  static TextStyle displaySmall = GoogleFonts.spaceGrotesk(
+  static TextStyle displaySmall = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 36,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.72,
@@ -34,7 +36,8 @@ class AppTypography {
   );
 
   // ─── Headline (Space Grotesk) ───
-  static TextStyle headlineLarge = GoogleFonts.spaceGrotesk(
+  static TextStyle headlineLarge = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 32,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.64,
@@ -42,7 +45,8 @@ class AppTypography {
     color: AppColors.primary,
   );
 
-  static TextStyle headlineMedium = GoogleFonts.spaceGrotesk(
+  static TextStyle headlineMedium = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 28,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.56,
@@ -50,7 +54,8 @@ class AppTypography {
     color: AppColors.primary,
   );
 
-  static TextStyle headlineSmall = GoogleFonts.spaceGrotesk(
+  static TextStyle headlineSmall = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 24,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.48,
@@ -59,7 +64,8 @@ class AppTypography {
   );
 
   // ─── Title (Space Grotesk) ───
-  static TextStyle titleLarge = GoogleFonts.spaceGrotesk(
+  static TextStyle titleLarge = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 22,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
@@ -67,7 +73,8 @@ class AppTypography {
     color: AppColors.onSurface,
   );
 
-  static TextStyle titleMedium = GoogleFonts.spaceGrotesk(
+  static TextStyle titleMedium = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 16,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.15,
@@ -75,7 +82,8 @@ class AppTypography {
     color: AppColors.onSurface,
   );
 
-  static TextStyle titleSmall = GoogleFonts.spaceGrotesk(
+  static TextStyle titleSmall = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 14,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.1,
@@ -84,7 +92,8 @@ class AppTypography {
   );
 
   // ─── Label (Space Grotesk — Dot-Matrix Aesthetic) ───
-  static TextStyle labelLarge = GoogleFonts.spaceGrotesk(
+  static TextStyle labelLarge = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 14,
     fontWeight: FontWeight.w600,
     letterSpacing: 1.4,
@@ -92,7 +101,8 @@ class AppTypography {
     color: AppColors.onSurface,
   );
 
-  static TextStyle labelMedium = GoogleFonts.spaceGrotesk(
+  static TextStyle labelMedium = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 12,
     fontWeight: FontWeight.w500,
     letterSpacing: 1.2,
@@ -100,7 +110,8 @@ class AppTypography {
     color: AppColors.onSurfaceVariant,
   );
 
-  static TextStyle labelSmall = GoogleFonts.spaceGrotesk(
+  static TextStyle labelSmall = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 11,
     fontWeight: FontWeight.w500,
     letterSpacing: 1.1,
@@ -108,8 +119,8 @@ class AppTypography {
     color: AppColors.onSurfaceVariant,
   );
 
-  // ─── Body (Inter — Readability) ───
-  static TextStyle bodyLarge = GoogleFonts.inter(
+  // ─── Body (system font — Readability) ───
+  static TextStyle bodyLarge = const TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w400,
     letterSpacing: 0.5,
@@ -117,7 +128,7 @@ class AppTypography {
     color: AppColors.onSurface,
   );
 
-  static TextStyle bodyMedium = GoogleFonts.inter(
+  static TextStyle bodyMedium = const TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w400,
     letterSpacing: 0.25,
@@ -125,7 +136,7 @@ class AppTypography {
     color: AppColors.onSurface,
   );
 
-  static TextStyle bodySmall = GoogleFonts.inter(
+  static TextStyle bodySmall = const TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w400,
     letterSpacing: 0.4,
@@ -136,7 +147,8 @@ class AppTypography {
   // ─── Specialized Styles ───
 
   /// Giant number display (e.g., "742 SOLVED", "2,482")
-  static TextStyle statNumber = GoogleFonts.spaceGrotesk(
+  static TextStyle statNumber = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 48,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.96,
@@ -145,7 +157,8 @@ class AppTypography {
   );
 
   /// Medium stat number (e.g., "1,204" in cards)
-  static TextStyle statNumberMedium = GoogleFonts.spaceGrotesk(
+  static TextStyle statNumberMedium = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 32,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.64,
@@ -154,7 +167,8 @@ class AppTypography {
   );
 
   /// Small stat label (e.g., "MAX RATING", "GLOBAL RANK")
-  static TextStyle statLabel = GoogleFonts.spaceGrotesk(
+  static TextStyle statLabel = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 10,
     fontWeight: FontWeight.w500,
     letterSpacing: 1.5,
@@ -163,7 +177,8 @@ class AppTypography {
   );
 
   /// Navigation bar label
-  static TextStyle navLabel = GoogleFonts.spaceGrotesk(
+  static TextStyle navLabel = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 10,
     fontWeight: FontWeight.w600,
     letterSpacing: 1.0,
@@ -172,7 +187,8 @@ class AppTypography {
   );
 
   /// Version/footer text
-  static TextStyle versionText = GoogleFonts.spaceGrotesk(
+  static TextStyle versionText = const TextStyle(
+    fontFamily: 'Space Grotesk',
     fontSize: 14,
     fontWeight: FontWeight.w600,
     letterSpacing: 2.0,

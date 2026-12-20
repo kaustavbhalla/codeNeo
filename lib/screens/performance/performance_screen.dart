@@ -1,3 +1,4 @@
+import 'friends_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -38,7 +39,7 @@ class PerformanceScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'SYSTEM.CORE',
+                        'CodeNeo',
                         style: AppTypography.labelSmall.copyWith(
                           color: AppColors.outline,
                         ),
@@ -67,109 +68,67 @@ class PerformanceScreen extends StatelessWidget {
                   delegate: SliverChildListDelegate([
                     const SizedBox(height: 8),
 
-                    // Title
-                    Text(
-                      'PERFORMANCE\nTERMINAL',
-                      style: AppTypography.displaySmall,
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    if (provider.isLoading)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(40),
-                          child: CircularProgressIndicator(
-                            color: AppColors.primary,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      )
-                    else ...[
-                      // Rating cards for each platform
-                      ...Platform.values.map((platform) {
-                        final profile = provider.getProfile(platform);
-                        final history = provider.getRatingHistory(platform);
-                        if (profile == null && history.isEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        return _RatingCard(
-                          platform: platform,
-                          profile: profile,
-                          history: history,
-                        );
-                      }),
-
-                      const SizedBox(height: 32),
-
-                      // Recent Engagement
+                    Text('LAST 7 DAYS', style: AppTypography.headlineSmall),
+                    const SizedBox(height: 12),
+                    if (provider.isLoading) const LinearProgressIndicator(),
+                    if (provider.error != null)
                       Text(
-                        'RECENT\nENGAGEMENT',
+                        provider.error!,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.error,
+                        ),
+                      ),
+                    _Week(provider.summaryAt(DateTime.now())),
+                    Wrap(
+                      spacing: 16,
+                      children: [
+                        TextButton.icon(
+                          onPressed:
+                              () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const FriendsScreen(),
+                                ),
+                              ),
+                          icon: const Icon(Icons.people_outline),
+                          label: const Text('Friends'),
+                        ),
+                        TextButton.icon(
+                          onPressed:
+                              () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const _HistoryScreen(),
+                                ),
+                              ),
+                          icon: const Icon(Icons.history),
+                          label: const Text('All contests'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Rating cards for each platform
+                    ...Platform.values.map((platform) {
+                      final profile = provider.getProfile(platform);
+                      final history = provider.getRatingHistory(platform);
+                      if (profile == null && history.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return _RatingCard(
+                        platform: platform,
+                        profile: profile,
+                        history: history,
+                      );
+                    }),
+
+                    const SizedBox(height: 32),
+
+                    if (provider.history.isNotEmpty)
+                      Text(
+                        'RECENT CONTESTS',
                         style: AppTypography.headlineSmall,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'CONTEST_LOG_LATEST',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.outline,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      ..._getRecentContests(provider).map(
-                        (r) => _RecentContestItem(ratingChange: r),
-                      ),
-
-                      const SizedBox(height: 32),
-
-                      // Consistency Score
-                      SurfaceCard(
-                        color: AppColors.surfaceContainerLow,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.insights,
-                                  color: AppColors.primary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'CONSISTENCY SCORE',
-                                  style: AppTypography.labelLarge,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Track your regularity across platforms. Compete in more contests to improve your consistency rating.',
-                              style: AppTypography.bodySmall.copyWith(
-                                color: AppColors.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Text(
-                                  '${provider.totalContests}',
-                                  style: AppTypography.statNumberMedium,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'TOTAL CONTESTS',
-                                  style: AppTypography.labelSmall.copyWith(
-                                    color: AppColors.outline,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-
+                    const SizedBox(height: 16),
+                    for (final r in provider.history.take(5))
+                      _RecentContestItem(ratingChange: r),
                     const SizedBox(height: 100),
                   ]),
                 ),
@@ -180,14 +139,110 @@ class PerformanceScreen extends StatelessWidget {
       },
     );
   }
+}
 
-  List<RatingChange> _getRecentContests(ProfileProvider provider) {
-    final all = <RatingChange>[];
-    for (final platform in Platform.values) {
-      all.addAll(provider.getRatingHistory(platform));
-    }
-    all.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-    return all.take(8).toList();
+class _Week extends StatelessWidget {
+  final WeeklySummary week;
+  const _Week(this.week);
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            week.attempts == null
+                ? 'Activity unavailable'
+                : '${week.attempts} submissions',
+            style: AppTypography.headlineSmall,
+          ),
+          if (week.attempts != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final day in week.days)
+                  Expanded(
+                    child: Container(
+                      height: 6,
+                      margin: const EdgeInsets.only(right: 4),
+                      decoration: BoxDecoration(
+                        color:
+                            day > 0
+                                ? AppColors.ratingUp
+                                : AppColors.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${week.activeDays} active days · ${week.difference > 0 ? '+' : ''}${week.difference} submissions vs prior week',
+              style: AppTypography.bodySmall,
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            '${week.contests} rated contests recorded',
+            style: AppTypography.titleMedium,
+          ),
+          for (final entry in week.changes.entries)
+            Text(
+              '${entry.key.displayName}   ${entry.value > 0 ? '+' : ''}${entry.value} rating',
+              style: AppTypography.bodyMedium,
+            ),
+          const SizedBox(height: 6),
+          Text(
+            'Based on available data · UTC days',
+            style: AppTypography.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryScreen extends StatefulWidget {
+  const _HistoryScreen();
+  @override
+  State<_HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<_HistoryScreen> {
+  Platform? filter;
+  @override
+  Widget build(BuildContext context) {
+    final history =
+        context
+            .watch<ProfileProvider>()
+            .history
+            .where((r) => filter == null || filter == r.platform)
+            .toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('RATED CONTESTS')),
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          children: [
+            PlatformFilterChips(
+              selectedPlatform: filter,
+              onSelected: (p) => setState(() => filter = p),
+            ),
+            const SizedBox(height: 16),
+            if (history.isEmpty) const Text('No rated contests available.'),
+            Expanded(
+              child: ListView.builder(
+                itemCount: history.length,
+                itemBuilder:
+                    (_, i) => _RecentContestItem(ratingChange: history[i]),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -241,30 +296,22 @@ class _RatingCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             platform.displayName.toUpperCase(),
-            style: AppTypography.labelSmall.copyWith(
-              color: AppColors.outline,
-            ),
+            style: AppTypography.labelSmall.copyWith(color: AppColors.outline),
           ),
 
           // Chart
           if (history.isNotEmpty) ...[
             const SizedBox(height: 20),
-            SizedBox(
-              height: 120,
-              child: _buildChart(),
-            ),
+            SizedBox(height: 120, child: _buildChart()),
           ],
 
           const SizedBox(height: 12),
 
           // Stats row
           if (profile != null)
-            Row(
+            Wrap(
               children: [
-                _StatItem(
-                  label: 'MAX RATING',
-                  value: '${profile!.maxRating}',
-                ),
+                _StatItem(label: 'MAX RATING', value: '${profile!.maxRating}'),
                 const SizedBox(width: 24),
                 _StatItem(
                   label: 'CONTESTS',
@@ -353,16 +400,11 @@ class _StatItem extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: AppTypography.statLabel,
-        ),
+        Text(label, style: AppTypography.statLabel),
         const SizedBox(height: 2),
         Text(
           value,
-          style: AppTypography.titleSmall.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+          style: AppTypography.titleSmall.copyWith(fontWeight: FontWeight.w700),
         ),
       ],
     );
@@ -413,18 +455,16 @@ class _RecentContestItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '#${ratingChange.rank}',
+                ratingChange.rank > 0 ? '#${ratingChange.rank}' : '—',
                 style: AppTypography.labelSmall.copyWith(
                   color: AppColors.outline,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
-                '${isPositive ? '+' : ''}${ratingChange.ratingChange}',
+                '${ratingChange.newRating} (${isPositive ? '+' : ''}${ratingChange.ratingChange})',
                 style: AppTypography.titleSmall.copyWith(
-                  color: isPositive
-                      ? AppColors.ratingUp
-                      : AppColors.ratingDown,
+                  color: isPositive ? AppColors.ratingUp : AppColors.ratingDown,
                   fontWeight: FontWeight.w700,
                 ),
               ),

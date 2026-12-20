@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,44 +5,15 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/platform_utils.dart';
 import '../../data/models/contest.dart';
+import '../../data/services/contest_actions.dart';
 import '../../providers/contest_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/platform_widgets.dart';
 import '../../widgets/nothing_toggle.dart';
 
 /// Main contest dashboard screen.
-class DashboardScreen extends StatefulWidget {
+class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
-
-  @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
-}
-
-class _DashboardScreenState extends State<DashboardScreen> {
-  Timer? _countdownTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    // Start countdown timer AFTER the first frame to avoid
-    // setState() during the initial build phase.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _countdownTimer = Timer.periodic(
-          const Duration(seconds: 1),
-          (_) {
-            if (mounted) setState(() {});
-          },
-        );
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _countdownTimer?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,34 +29,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
               SliverAppBar(
                 floating: true,
                 backgroundColor: AppColors.background,
-                title: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'SYSTEM.CORE',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.outline,
+                title: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'CodeNeo',
+                          style: AppTypography.labelSmall.copyWith(
+                            color: AppColors.outline,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'DASHBOARD',
-                      style: AppTypography.labelLarge.copyWith(
-                        color: AppColors.onSurface,
+                      const SizedBox(width: 12),
+                      Text(
+                        'DASHBOARD',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.onSurface,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 actions: [
+                  if (Theme.of(context).platform == TargetPlatform.android)
+                    IconButton(
+                      tooltip: 'Home screen widget',
+                      icon: const Icon(Icons.widgets_outlined, size: 20),
+                      onPressed:
+                          provider.isLoading
+                              ? null
+                              : ContestActions.previewWidget,
+                    ),
                   IconButton(
                     icon: const Icon(Icons.refresh, size: 20),
                     onPressed: () => provider.fetchContests(),
@@ -101,50 +83,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   delegate: SliverChildListDelegate([
                     const SizedBox(height: 8),
 
-                    // Status bar
-                    Row(
-                      children: [
-                        Text(
-                          'LIVE_FEED_ACTIVE',
-                          style: AppTypography.labelSmall.copyWith(
-                            color: AppColors.outline,
-                          ),
+                    if (provider.isLoading) const LinearProgressIndicator(),
+                    if (provider.failed.isNotEmpty)
+                      Text(
+                        'Refresh failed for ${provider.failed.map((p) => p.displayName).join(', ')}. Showing saved contests where available.',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.error,
                         ),
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.success,
-                          ),
+                      ),
+                    if (provider.alertWarning != null)
+                      Text(
+                        provider.alertWarning!,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.error,
                         ),
-                        const Spacer(),
-                        Text(
-                          '${provider.totalUpcoming} UPCOMING',
-                          style: AppTypography.labelSmall.copyWith(
-                            color: AppColors.outline,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 20),
-
+                      ),
+                    const SizedBox(height: 12),
                     // Hero contest card
-                    if (provider.nextContest != null)
-                      _HeroContestCard(contest: provider.nextContest!),
+                    if (provider.nextContest case final next?)
+                      _HeroContestCard(contest: next),
 
                     const SizedBox(height: 32),
 
                     // Section header
-                    Text(
-                      'UPCOMING SEQUENCE',
-                      style: AppTypography.headlineSmall,
-                    ),
+                    Text('CONTESTS', style: AppTypography.headlineSmall),
                     const SizedBox(height: 4),
                     Text(
-                      'CHRONOLOGICAL_VIEW_${provider.upcomingContests.length.toString().padLeft(2, '0')}_ITEMS',
+                      '${provider.upcomingContests.length} LIVE & UPCOMING',
                       style: AppTypography.labelSmall.copyWith(
                         color: AppColors.outline,
                       ),
@@ -161,7 +126,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 20),
 
                     // Contest list
-                    if (provider.isLoading)
+                    if (provider.isLoading && provider.upcomingContests.isEmpty)
                       const Center(
                         child: Padding(
                           padding: EdgeInsets.all(40),
@@ -172,7 +137,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       )
                     else if (provider.upcomingContests.isEmpty)
-                      _EmptyState()
+                      _EmptyState(failed: provider.failed.isNotEmpty)
                     else
                       ...provider.upcomingContests.map(
                         (c) => _ContestListItem(contest: c),
@@ -182,70 +147,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     if (provider.pastContests.isNotEmpty) ...[
                       const SizedBox(height: 32),
                       Text(
-                        'PAST ENGAGEMENTS',
+                        'PAST CONTESTS',
                         style: AppTypography.labelLarge.copyWith(
                           color: AppColors.outline,
                         ),
                       ),
                       const SizedBox(height: 16),
-                      ...provider.pastContests.take(5).map(
-                            (c) => _ContestListItem(
-                              contest: c,
-                              isPast: true,
-                            ),
+                      ...provider.pastContests
+                          .take(5)
+                          .map(
+                            (c) => _ContestListItem(contest: c, isPast: true),
                           ),
                     ],
 
                     const SizedBox(height: 16),
 
-                    // Footer
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: AppColors.success,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'LIVE DATA ESTABLISHED',
-                                style: AppTypography.labelSmall.copyWith(
-                                  color: AppColors.outline,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'All timestamps are normalized to UTC with local conversion. Data provided by official platform APIs.',
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.outlineVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                    Text(
+                      'LAST SYNC · LOCAL TIME',
+                      style: AppTypography.labelMedium,
                     ),
-
-                    const SizedBox(height: 8),
-                    Center(
-                      child: Text(
-                        'VERS. 2.0.4',
-                        style: AppTypography.versionText,
+                    for (final p in Platform.values)
+                      Text(
+                        '${p.displayName}   ${provider.updated(p) == null ? '—' : AppDateUtils.formatLocal(provider.updated(p)!)}',
+                        style: AppTypography.bodySmall,
                       ),
-                    ),
-
                     const SizedBox(height: 100),
                   ]),
                 ),
@@ -274,10 +199,7 @@ class _HeroContestCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            AppColors.surfaceContainerHigh,
-            AppColors.surfaceContainer,
-          ],
+          colors: [AppColors.surfaceContainerHigh, AppColors.surfaceContainer],
         ),
       ),
       child: Column(
@@ -300,17 +222,19 @@ class _HeroContestCard extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: contest.isRunning
-                      ? AppColors.success.withValues(alpha: 0.2)
-                      : AppColors.surfaceContainerHighest,
+                  color:
+                      contest.isRunning
+                          ? AppColors.success.withValues(alpha: 0.2)
+                          : AppColors.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
                   contest.isRunning ? 'LIVE' : 'NEXT',
                   style: AppTypography.labelSmall.copyWith(
-                    color: contest.isRunning
-                        ? AppColors.success
-                        : AppColors.onSurfaceVariant,
+                    color:
+                        contest.isRunning
+                            ? AppColors.success
+                            : AppColors.onSurfaceVariant,
                     fontSize: 10,
                   ),
                 ),
@@ -321,14 +245,15 @@ class _HeroContestCard extends StatelessWidget {
           Text(
             contest.name.toUpperCase(),
             style: AppTypography.headlineLarge,
-            maxLines: 2,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                'STARTS AT',
+                contest.isRunning ? 'STARTED' : 'STARTS AT',
                 style: AppTypography.labelSmall.copyWith(
                   color: AppColors.outline,
                 ),
@@ -360,10 +285,7 @@ class _HeroContestCard extends StatelessWidget {
 
           // Countdown
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: AppColors.surfaceContainerLowest,
               borderRadius: BorderRadius.circular(12),
@@ -371,14 +293,10 @@ class _HeroContestCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.timer_outlined,
-                  color: AppColors.primary,
-                  size: 16,
-                ),
+                Icon(Icons.timer_outlined, color: AppColors.primary, size: 16),
                 const SizedBox(width: 8),
-                Text(
-                  AppDateUtils.countdown(contest.startTime),
+                _Countdown(
+                  contest.startTime,
                   style: AppTypography.labelLarge.copyWith(
                     color: AppColors.primary,
                     letterSpacing: 2,
@@ -397,7 +315,7 @@ class _HeroContestCard extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: () => _openContest(contest),
                   child: Text(
-                    'REGISTER NOW',
+                    contest.isRunning ? 'JOIN CONTEST' : 'REGISTER NOW',
                     style: AppTypography.labelMedium.copyWith(
                       color: AppColors.onPrimary,
                     ),
@@ -411,9 +329,10 @@ class _HeroContestCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: IconButton(
-                  onPressed: () => _openContest(contest),
+                  tooltip: 'Add to calendar',
+                  onPressed: () => _calendar(context, contest),
                   icon: const Icon(
-                    Icons.open_in_new,
+                    Icons.event_available_outlined,
                     size: 18,
                     color: AppColors.onSurface,
                   ),
@@ -425,13 +344,25 @@ class _HeroContestCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  void _openContest(Contest contest) async {
-    if (contest.url != null) {
-      final uri = Uri.parse(contest.url!);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
+Future<void> _calendar(BuildContext context, Contest contest) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    if (await ContestActions.addToCalendar(contest)) return;
+  } catch (_) {
+    // A device may have neither a calendar editor nor a browser.
+  }
+  messenger.showSnackBar(
+    const SnackBar(content: Text('Unable to open a calendar editor.')),
+  );
+}
+
+Future<void> _openContest(Contest contest) async {
+  if (contest.url != null) {
+    final uri = Uri.parse(contest.url!);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 }
@@ -441,17 +372,13 @@ class _ContestListItem extends StatelessWidget {
   final Contest contest;
   final bool isPast;
 
-  const _ContestListItem({
-    required this.contest,
-    this.isPast = false,
-  });
+  const _ContestListItem({required this.contest, this.isPast = false});
 
   @override
   Widget build(BuildContext context) {
     return SurfaceCard(
-      color: isPast
-          ? AppColors.surfaceContainerLow
-          : AppColors.surfaceContainer,
+      color:
+          isPast ? AppColors.surfaceContainerLow : AppColors.surfaceContainer,
       padding: const EdgeInsets.all(16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,16 +397,31 @@ class _ContestListItem extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  contest.name.toUpperCase(),
-                  style: AppTypography.titleSmall.copyWith(
-                    fontWeight: FontWeight.w700,
+                InkWell(
+                  onTap: () => _openContest(contest),
+                  child: Text(
+                    contest.name.toUpperCase(),
+                    style: AppTypography.titleSmall.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
+                if (!isPast)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => _calendar(context, contest),
+                    icon: const Icon(Icons.event_available_outlined, size: 16),
+                    label: const Text("Add to calendar"),
+                  ),
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       AppDateUtils.formatLocal(contest.startTime),
@@ -507,14 +449,14 @@ class _ContestListItem extends StatelessWidget {
               ],
             ),
           ),
-          if (!isPast)
+          if (!isPast && contest.isUpcoming)
             Consumer2<ContestProvider, SettingsProvider>(
               builder: (_, contestProv, settingsProv, __) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      AppDateUtils.countdown(contest.startTime),
+                    _Countdown(
+                      contest.startTime,
                       style: AppTypography.labelSmall.copyWith(
                         color: AppColors.primary,
                         letterSpacing: 1,
@@ -538,7 +480,9 @@ class _ContestListItem extends StatelessWidget {
             )
           else
             Text(
-              AppDateUtils.relativeTime(contest.startTime),
+              contest.isRunning
+                  ? 'LIVE'
+                  : AppDateUtils.relativeTime(contest.startTime),
               style: AppTypography.labelSmall.copyWith(
                 color: AppColors.outline,
               ),
@@ -550,6 +494,8 @@ class _ContestListItem extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
+  final bool failed;
+  const _EmptyState({required this.failed});
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -563,10 +509,8 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'NO UPCOMING CONTESTS',
-            style: AppTypography.labelLarge.copyWith(
-              color: AppColors.outline,
-            ),
+            failed ? 'NO AVAILABLE CONTESTS' : 'NO UPCOMING CONTESTS',
+            style: AppTypography.labelLarge.copyWith(color: AppColors.outline),
           ),
           const SizedBox(height: 8),
           Text(
@@ -578,6 +522,21 @@ class _EmptyState extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Countdown extends StatelessWidget {
+  final DateTime start;
+  final TextStyle style;
+  const _Countdown(this.start, {required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!TickerMode.valuesOf(context).enabled) return const SizedBox.shrink();
+    return StreamBuilder<int>(
+      stream: Stream.periodic(const Duration(minutes: 1), (tick) => tick),
+      builder: (_, _) => Text(AppDateUtils.countdown(start), style: style),
     );
   }
 }

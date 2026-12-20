@@ -1,4 +1,5 @@
 import '../../core/utils/platform_utils.dart';
+import 'codeforces_activity.dart';
 
 /// User profile data for a single platform.
 class UserProfile {
@@ -107,16 +108,27 @@ class SubmissionStats {
   final int accepted;
   final int total;
 
-  const SubmissionStats({required this.accepted, required this.total});
+  // Set only for a complete, settled listing matching the saved profile.
+  final DateTime? checkedAt;
+  const SubmissionStats({
+    required this.accepted,
+    required this.total,
+    this.checkedAt,
+  });
 
   double? get acceptanceRate => total > 0 ? accepted * 100 / total : null;
 
-  Map<String, dynamic> toJson() => {'accepted': accepted, 'total': total};
+  Map<String, dynamic> toJson() => {
+    'accepted': accepted,
+    'total': total,
+    if (checkedAt != null) 'checkedAt': checkedAt!.toIso8601String(),
+  };
 
   factory SubmissionStats.fromJson(Map<String, dynamic> json) =>
       SubmissionStats(
         accepted: json['accepted'] as int,
         total: json['total'] as int,
+        checkedAt: DateTime.tryParse(json['checkedAt'] as String? ?? ''),
       );
 }
 
@@ -140,6 +152,26 @@ class RatingChange {
     required this.platform,
   });
 
+  Map<String, dynamic> toJson() => {
+    'name': contestName,
+    'id': contestId,
+    'new': newRating,
+    'old': oldRating,
+    'rank': rank,
+    'timestamp': timestamp.toIso8601String(),
+    'platform': platform.name,
+  };
+
+  factory RatingChange.fromJson(Map<String, dynamic> data) => RatingChange(
+    contestName: data['name'],
+    contestId: data['id'],
+    newRating: data['new'],
+    oldRating: data['old'],
+    rank: data['rank'],
+    timestamp: DateTime.parse(data['timestamp']),
+    platform: Platform.values.byName(data['platform']),
+  );
+
   int get ratingChange => newRating - oldRating;
   bool get isPositive => ratingChange > 0;
 }
@@ -150,12 +182,14 @@ class ActivityData {
   final int totalActiveDays;
   final int longestStreak;
   final List<int> activeYears;
+  final List<CodeforcesEvent>? codeforcesEvents;
 
   const ActivityData({
     required this.submissionCalendar,
     this.totalActiveDays = 0,
     this.longestStreak = 0,
     this.activeYears = const [],
+    this.codeforcesEvents,
   });
 
   /// Date-only keys use UTC to avoid device-timezone offsets in calendar lookup.
@@ -173,6 +207,7 @@ class ActivityData {
     'totalActiveDays': totalActiveDays,
     'longestStreak': longestStreak,
     'activeYears': activeYears,
+    if (codeforcesEvents != null) 'codeforcesEvents': codeforcesEvents,
   };
 
   factory ActivityData.fromJson(Map<String, dynamic> json) => ActivityData(
@@ -180,6 +215,10 @@ class ActivityData {
         .map((date, count) => MapEntry(DateTime.parse(date), count as int)),
     totalActiveDays: json['totalActiveDays'] as int? ?? 0,
     longestStreak: json['longestStreak'] as int? ?? 0,
+    codeforcesEvents:
+        (json['codeforcesEvents'] as List?)
+            ?.map((row) => CodeforcesEvent.fromJson(row))
+            .toList(),
     activeYears: (json['activeYears'] as List? ?? []).cast<int>(),
   );
 

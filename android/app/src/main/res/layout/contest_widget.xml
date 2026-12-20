@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:paddingLeft="16dp" android:paddingRight="16dp"
+    android:paddingTop="12dp" android:paddingBottom="12dp"
+    android:background="@drawable/widget_surface">
+    <include layout="@layout/widget_header" />
+    <TextView android:id="@+id/contest" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical"
+        android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+        android:text="Upcoming contests" android:textSize="16sp"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp"
+        android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp"
+        android:fontFamily="sans-serif-medium" android:lineSpacingExtra="2dp"
+        android:includeFontPadding="false" android:textColor="#FFFFFF"
+        android:maxLines="2" android:ellipsize="end" />
+    <TextView android:id="@+id/start" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="center_vertical"
+        android:drawableStart="@drawable/widget_clock" android:drawablePadding="6dp"
+        android:text="Open CodeNeo to sync" android:textSize="12sp"
+        android:textColor="#CACACA" android:includeFontPadding="false"
+        android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

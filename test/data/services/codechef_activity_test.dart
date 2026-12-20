@@ -13,6 +13,61 @@ String row(int id, String verdict) =>
 
 void main() {
   test(
+    'honors both Retry-After formats and backs off when the header is missing',
+    () {
+      final now = DateTime.utc(2026, 12, 20, 12);
+      DateTime retry(String? value) =>
+          CodeChefRateLimit.fromHeader(value, now).retryAt.toUtc();
+      expect(retry('40'), now.add(const Duration(seconds: 40)));
+      expect(
+        retry('Sun, 20 Dec 2026 12:05:00 GMT'),
+        now.add(const Duration(minutes: 5)),
+      );
+      expect(retry(null), now.add(const Duration(minutes: 2)));
+    },
+  );
+  test(
+    'retries a temporary profile failure once and reads both sections',
+    () async {
+      var requests = 0;
+      final client = MockClient((_) async {
+        if (++requests == 1) return http.Response('temporary', 503);
+        return http.Response("""
+      <h3>Total Problems Solved: 50</h3>
+      <script>var all_rating = [{"rating":1655,"end_date":"2026-12-20"}];</script>
+      """, 200);
+      });
+      addTearDown(client.close);
+      final result = await CodeChefService(
+        client: client,
+      ).fetchProfileDetails('coder');
+      expect(result.profile.problemsSolved, 50);
+      expect(result.history.single.newRating, 1655);
+      expect(requests, 2);
+    },
+  );
+
+  test(
+    'stops pagination at the time budget and rejects missing rows',
+    () async {
+      var requests = 0;
+      final client = MockClient((_) async {
+        requests++;
+        return http.Response('{"max_page":2,"content":"<table></table>"}', 200);
+      });
+      addTearDown(client.close);
+      final service = CodeChefService(client: client);
+      expect(
+        await service.fetchSubmissionStats('coder', budget: Duration.zero),
+        isNull,
+      );
+      expect(requests, 0);
+      expect(await service.fetchSubmissionStats('coder'), isNull);
+      expect(requests, 1);
+    },
+  );
+
+  test(
     'CodeChef extracts all daily activity including unpadded dates',
     () async {
       final client = MockClient(
@@ -91,6 +146,7 @@ void main() {
       ).fetchSubmissionStats('coder');
       expect(pages, [0, 1]);
       expect(stats!.total, 5);
+      expect(stats.checkedAt, isNull);
       expect(stats.accepted, 2);
       expect(stats.acceptanceRate, 40);
     },

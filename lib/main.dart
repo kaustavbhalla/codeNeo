@@ -1,10 +1,13 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
+import 'core/constants/api_constants.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_typography.dart';
 import 'data/services/notification_service.dart';
+import 'data/services/heatmap_widget.dart';
 import 'providers/contest_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/settings_provider.dart';
@@ -28,13 +31,18 @@ void main() async {
   );
 
   // Initialize notifications
-  await NotificationService().initialize();
+  try {
+    await NotificationService().initialize();
+  } catch (error) {
+    debugPrint('Notifications unavailable: $error');
+  }
 
+  final cache = await SharedPreferences.getInstance();
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ContestProvider()),
-        ChangeNotifierProvider(create: (_) => ProfileProvider()),
+        ChangeNotifierProvider(create: (_) => ProfileProvider(cache: cache)),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ],
       child: const ContestTrackerApp(),
@@ -73,26 +81,11 @@ class _ContestTrackerAppState extends State<ContestTrackerApp> {
 
     final isOnboarded = await settingsProvider.isOnboardingComplete();
 
-    if (isOnboarded && settingsProvider.handles.isNotEmpty) {
-      if (!mounted) return;
-      // Load data with saved handles
-      final profileProvider = context.read<ProfileProvider>();
-      profileProvider.setHandles(settingsProvider.handles);
-
-      // Fire and forget — these will update via notifyListeners
-      // only after the current frame is done.
-      Future.microtask(() {
-        profileProvider.fetchAllProfiles();
-      });
-
-      final contestProvider = context.read<ContestProvider>();
-      Future.microtask(() {
-        contestProvider.fetchContests().then((_) {
-          if (mounted) {
-            contestProvider.rescheduleNotifications(settingsProvider.settings);
-          }
-        });
-      });
+    if (isOnboarded && mounted) {
+      final profile = context.read<ProfileProvider>();
+      profile.setHandles(settingsProvider.handles);
+      profile.fetchAllProfiles();
+      context.read<ContestProvider>().fetchContests(settingsProvider.settings);
     }
 
     if (mounted) {
@@ -148,13 +141,13 @@ class _SplashScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             Text(
-              'CONTEST\nTRACKER',
+              'CodeNeo',
               style: AppTypography.headlineLarge,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
             Text(
-              'INITIALIZING SYSTEM...',
+              'Loading contests…',
               style: AppTypography.labelSmall.copyWith(
                 color: AppColors.outline,
               ),
@@ -183,7 +176,50 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  DateTime _lastRefresh = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    HeatmapWidget.channel.setMethodCallHandler((call) async {
+      if (call.method == 'open') await _openHeatmap();
+    });
+    _openHeatmap();
+  }
+
+  Future<void> _openHeatmap() async {
+    try {
+      final open = await HeatmapWidget.channel.invokeMethod<bool>('opened');
+      if (mounted && open == true) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        setState(() => _currentIndex = 3);
+      }
+    } on MissingPluginException {
+      // Only the Android host exposes a home screen widget.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed ||
+        DateTime.now().difference(_lastRefresh) <
+            ApiConstants.contestRefreshInterval) {
+      return;
+    }
+    _lastRefresh = DateTime.now();
+    context.read<ContestProvider>().fetchContests();
+    context.read<ProfileProvider>().fetchAllProfiles();
+  }
+
+  @override
+  void dispose() {
+    HeatmapWidget.channel.setMethodCallHandler(null);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   int _currentIndex = 0;
 
   final _screens = const [
@@ -197,7 +233,13 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: IndexedStack(index: _currentIndex, children: _screens),
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          for (final (i, screen) in _screens.indexed)
+            TickerMode(enabled: i == _currentIndex, child: screen),
+        ],
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: AppColors.surfaceContainer,
@@ -262,35 +304,40 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color:
-              isSelected
-                  ? AppColors.primary.withValues(alpha: 0.1)
-                  : Colors.transparent,
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: isSelected ? AppColors.primary : AppColors.outline,
+    return Flexible(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color:
+                  isSelected
+                      ? AppColors.primary.withValues(alpha: 0.1)
+                      : Colors.transparent,
+              borderRadius: BorderRadius.circular(100),
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: AppTypography.navLabel.copyWith(
-                color: isSelected ? AppColors.primary : AppColors.outline,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 22,
+                  color: isSelected ? AppColors.primary : AppColors.outline,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: AppTypography.navLabel.copyWith(
+                    color: isSelected ? AppColors.primary : AppColors.outline,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

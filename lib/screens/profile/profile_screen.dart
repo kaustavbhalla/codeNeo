@@ -7,7 +7,7 @@ import '../../data/models/user_profile.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/platform_widgets.dart';
-import '../../widgets/activity_heatmap.dart';
+import '../../widgets/profile_activity.dart';
 
 /// Global Profile screen — aggregate stats, heatmap, platform cards.
 class ProfileScreen extends StatelessWidget {
@@ -39,7 +39,7 @@ class ProfileScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'SYSTEM.CORE',
+                        'CodeNeo',
                         style: AppTypography.labelSmall.copyWith(
                           color: AppColors.outline,
                         ),
@@ -47,7 +47,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      'PROFILE_MATRIX',
+                      'PROFILE',
                       style: AppTypography.labelLarge.copyWith(
                         color: AppColors.onSurface,
                       ),
@@ -68,6 +68,14 @@ class ProfileScreen extends StatelessWidget {
                   delegate: SliverChildListDelegate([
                     const SizedBox(height: 8),
 
+                    SizedBox(
+                      height: 4,
+                      child:
+                          profileProv.isLoading
+                              ? const LinearProgressIndicator()
+                              : null,
+                    ),
+                    _RefreshWarning(profileProv.error),
                     // Hero section
                     SurfaceCard(
                       color: AppColors.surfaceContainerHigh,
@@ -76,7 +84,7 @@ class ProfileScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'INTEGRATED DSA_PILOT',
+                            'ACROSS PLATFORMS',
                             style: AppTypography.labelSmall.copyWith(
                               color: AppColors.outline,
                             ),
@@ -112,7 +120,7 @@ class ProfileScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'CP_PLAYER',
+                            settingsProv.handles.values.join(' · '),
                             style: AppTypography.labelMedium.copyWith(
                               color: AppColors.onSurfaceVariant,
                             ),
@@ -124,11 +132,7 @@ class ProfileScreen extends StatelessWidget {
                     const SizedBox(height: 16),
 
                     // Activity Heatmap
-                    ActivityHeatmap(
-                      activityData: profileProv.activityData,
-                      platforms: profileProv.activityPlatforms,
-                      missingPlatforms: profileProv.missingActivityPlatforms,
-                    ),
+                    const ProfileActivity(),
 
                     const SizedBox(height: 16),
 
@@ -150,14 +154,28 @@ class ProfileScreen extends StatelessWidget {
 
                     const SizedBox(height: 16),
 
+                    _RefreshWarning(profileProv.error),
                     // Refresh button
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        onPressed: () => profileProv.fetchAllProfiles(),
-                        icon: const Icon(Icons.sync, size: 16),
+                        onPressed:
+                            profileProv.isLoading
+                                ? null
+                                : profileProv.fetchAllProfiles,
+                        icon:
+                            profileProv.isLoading
+                                ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                                : const Icon(Icons.sync, size: 16),
                         label: Text(
-                          'REFRESH DATA',
+                          profileProv.isLoading
+                              ? 'REFRESHING…'
+                              : 'REFRESH DATA',
                           style: AppTypography.labelMedium.copyWith(
                             color: AppColors.primary,
                           ),
@@ -267,6 +285,35 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
+class _RefreshWarning extends StatelessWidget {
+  const _RefreshWarning(this.message);
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    if (message == null) return const SizedBox.shrink();
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.error_outline, color: AppColors.error, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message!,
+                style: AppTypography.bodySmall.copyWith(color: AppColors.error),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Per-platform profile card.
 class _PlatformProfileCard extends StatelessWidget {
   final Platform platform;
@@ -300,7 +347,7 @@ class _PlatformProfileCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text(
-                    'CONNECT',
+                    profile == null ? 'UNAVAILABLE' : 'CONNECTED',
                     style: AppTypography.labelSmall.copyWith(
                       color: AppColors.onSurfaceVariant,
                       fontSize: 9,
@@ -322,6 +369,11 @@ class _PlatformProfileCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 16),
+          if (profile?.lastUpdated != null)
+            Text(
+              'Synced ${AppDateUtils.formatLocal(profile!.lastUpdated!)}',
+              style: AppTypography.bodySmall,
+            ),
           if (profile != null)
             Row(
               children: [
@@ -387,16 +439,26 @@ class _PlatformProfileCard extends StatelessWidget {
                 style: AppTypography.bodySmall,
               ),
             if (platform == Platform.codechef &&
-                profile!.submissionStats != null)
+                profile!.submissionStats != null) ...[
+              if (context.watch<ProfileProvider>().usingSavedCodeChefTotals)
+                Text(
+                  profile!.submissionStats!.checkedAt == null
+                      ? 'Using saved submission totals'
+                      : 'Submission totals checked at ${AppDateUtils.formatTime(profile!.submissionStats!.checkedAt!)}',
+                  style: AppTypography.bodySmall,
+                ),
               Text(
-                'Based on publicly listed submissions; learning-path attempts may be omitted.',
+                'Based on publicly listed submissions. Learning-path attempts may be omitted.',
                 style: AppTypography.bodySmall,
               ),
+            ],
           ] else
             Text(
               handle == null || handle!.isEmpty
                   ? 'No handle configured'
-                  : 'Loading...',
+                  : context.watch<ProfileProvider>().isLoading
+                  ? 'Loading…'
+                  : 'Profile unavailable',
               style: AppTypography.bodySmall.copyWith(color: AppColors.outline),
             ),
         ],
@@ -460,7 +522,10 @@ class _AggregateStats extends StatelessWidget {
                 child: _StatBox(
                   label: 'CURRENT ACTIVITY STREAK',
                   value:
-                      profileProv.activityData?.currentStreak.toString() ?? '—',
+                      profileProv
+                          .combinedStreakAt(DateTime.now())
+                          ?.toString() ??
+                      '—',
                 ),
               ),
               Expanded(

@@ -40,34 +40,24 @@ class LeetCodeService {
 
   /// Fetch upcoming LeetCode contests.
   Future<List<Contest>> fetchContests() async {
-    try {
-      final data = await _graphql(LeetCodeQueries.upcomingContests);
-      if (data == null) return [];
+    final data = await _graphql(LeetCodeQueries.upcomingContests);
+    if (data == null) throw const FormatException('Contest feed unavailable');
 
-      final contests = data['topTwoContests'] as List? ?? [];
-      return contests.map<Contest>((c) {
-        final startTime = DateTime.fromMillisecondsSinceEpoch(
-          (c['startTime'] as int) * 1000,
-          isUtc: true,
-        );
-        final now = DateTime.now().toUtc();
-        final phase = startTime.isAfter(now)
-            ? ContestPhase.upcoming
-            : ContestPhase.running;
-
-        return Contest(
-          id: 'lc_${c['titleSlug']}',
-          name: c['title'] as String,
-          platform: Platform.leetcode,
-          startTime: startTime,
-          duration: Duration(seconds: c['duration'] as int? ?? 5400),
-          url: '${ApiConstants.leetcodeContestUrl}/${c['titleSlug']}',
-          phase: phase,
-        );
-      }).toList();
-    } catch (e) {
-      return [];
-    }
+    final contests = data['topTwoContests'] as List;
+    return contests.map<Contest>((c) {
+      final startTime = DateTime.fromMillisecondsSinceEpoch(
+        (c['startTime'] as int) * 1000,
+        isUtc: true,
+      );
+      return Contest(
+        id: 'lc_${c['titleSlug']}',
+        name: c['title'] as String,
+        platform: Platform.leetcode,
+        startTime: startTime,
+        duration: Duration(seconds: c['duration'] as int? ?? 5400),
+        url: '${ApiConstants.leetcodeContestUrl}/${c['titleSlug']}',
+      );
+    }).toList();
   }
 
   /// Fetch user profile (solved counts, ranking).
@@ -81,7 +71,8 @@ class LeetCodeService {
 
       final user = data['matchedUser'];
       final profile = user['profile'] as Map<String, dynamic>? ?? {};
-      final stats = user['submitStatsGlobal']?['acSubmissionNum'] as List? ?? [];
+      final stats =
+          user['submitStatsGlobal']?['acSubmissionNum'] as List? ?? [];
 
       int totalSolved = 0;
       int? acceptedSubmissions;
@@ -121,8 +112,9 @@ class LeetCodeService {
   }
 
   /// Fetch contest rating info and history.
-  Future<({UserProfile? profile, List<RatingChange> history})>
-      fetchContestInfo(String username) async {
+  Future<({UserProfile? profile, List<RatingChange> history})> fetchContestInfo(
+    String username,
+  ) async {
     try {
       final data = await _graphql(
         LeetCodeQueries.userContestInfo,
@@ -138,7 +130,8 @@ class LeetCodeService {
           handle: username,
           currentRating: (ranking['rating'] as num?)?.toInt() ?? 0,
           maxRating: (ranking['rating'] as num?)?.toInt() ?? 0,
-          rank: 'TOP ${(ranking['topPercentage'] as num?)?.toStringAsFixed(1) ?? '0'}%',
+          rank:
+              'TOP ${(ranking['topPercentage'] as num?)?.toStringAsFixed(1) ?? '0'}%',
           globalRank: ranking['globalRanking'] as int? ?? 0,
           contestsAttended: ranking['attendedContestsCount'] as int? ?? 0,
           lastUpdated: DateTime.now(),
@@ -154,7 +147,8 @@ class LeetCodeService {
         final contest = h['contest'] as Map<String, dynamic>? ?? {};
         final rating = (h['rating'] as num?)?.toDouble() ?? 0;
 
-        history.add(RatingChange(
+        history.add(
+          RatingChange(
             contestName: contest['title'] as String? ?? 'Unknown',
             contestId: 0,
             newRating: rating.toInt(),
@@ -165,7 +159,8 @@ class LeetCodeService {
               isUtc: true,
             ),
             platform: Platform.leetcode,
-          ));
+          ),
+        );
         prevRating = rating;
       }
 
@@ -176,7 +171,11 @@ class LeetCodeService {
   }
 
   /// Fetch activity calendar for heatmap.
-  Future<ActivityData?> fetchActivityCalendar(String username, {int? year, DateTime? now}) async {
+  Future<ActivityData?> fetchActivityCalendar(
+    String username, {
+    int? year,
+    DateTime? now,
+  }) async {
     try {
       // Load every calendar year touched by the displayed 180-day window.
       if (year == null) {

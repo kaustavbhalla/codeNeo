@@ -8,7 +8,13 @@ class Contest {
   final DateTime startTime;
   final Duration duration;
   final String? url;
-  final ContestPhase phase;
+  // Re-evaluate cached contests and transition while the app stays open.
+  ContestPhase get phase => phaseAt(DateTime.now());
+  ContestPhase phaseAt(DateTime now) {
+    if (now.isBefore(startTime)) return ContestPhase.upcoming;
+    return now.isBefore(endTime) ? ContestPhase.running : ContestPhase.finished;
+  }
+
   bool notificationsEnabled;
 
   Contest({
@@ -18,7 +24,6 @@ class Contest {
     required this.startTime,
     required this.duration,
     this.url,
-    required this.phase,
     this.notificationsEnabled = true,
   });
 
@@ -38,7 +43,6 @@ class Contest {
     'startTime': startTime.toIso8601String(),
     'duration': duration.inSeconds,
     'url': url,
-    'phase': phase.name,
     'notificationsEnabled': notificationsEnabled,
   };
 
@@ -49,14 +53,16 @@ class Contest {
     startTime: DateTime.parse(json['startTime'] as String),
     duration: Duration(seconds: json['duration'] as int),
     url: json['url'] as String?,
-    phase: ContestPhase.values.firstWhere((p) => p.name == json['phase']),
     notificationsEnabled: json['notificationsEnabled'] as bool? ?? true,
   );
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Contest && runtimeType == other.runtimeType && id == other.id && platform == other.platform;
+      other is Contest &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          platform == other.platform;
 
   @override
   int get hashCode => id.hashCode ^ platform.hashCode;

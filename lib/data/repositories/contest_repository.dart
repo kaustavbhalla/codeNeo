@@ -1,10 +1,17 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/utils/platform_utils.dart';
 import '../models/contest.dart';
 import '../models/notification_settings.dart';
 import '../services/codeforces_service.dart';
 import '../services/leetcode_service.dart';
 import '../services/codechef_service.dart';
+
+class ContestFeed {
+  final List<Contest> contests;
+  final DateTime updated;
+  const ContestFeed(this.contests, this.updated);
+}
 
 /// Aggregates contests from all platforms.
 class ContestRepository {
@@ -16,43 +23,47 @@ class ContestRepository {
     CodeforcesService? cfService,
     LeetCodeService? lcService,
     CodeChefService? ccService,
-  })  : _cfService = cfService ?? CodeforcesService(),
-        _lcService = lcService ?? LeetCodeService(),
-        _ccService = ccService ?? CodeChefService();
+  }) : _cfService = cfService ?? CodeforcesService(),
+       _lcService = lcService ?? LeetCodeService(),
+       _ccService = ccService ?? CodeChefService();
 
-  /// Fetch all contests from all platforms.
-  Future<List<Contest>> fetchAllContests() async {
-    final results = await Future.wait([
-      _cfService.fetchContests(),
-      _lcService.fetchContests(),
-      _ccService.fetchContests(),
-    ]);
+  String _key(Platform platform) => 'contests_v1_${platform.name}';
 
-    final allContests = <Contest>[];
-    for (final platformContests in results) {
-      allContests.addAll(platformContests);
+  Future<ContestFeed?> cached(Platform platform) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key(platform));
+      if (raw == null) return null;
+      final data = jsonDecode(raw);
+      final contests =
+          (data['items'] as List).map((c) => Contest.fromJson(c)).toList();
+      await _loadNotificationPrefs(contests);
+      return ContestFeed(contests, DateTime.parse(data['time']));
+    } catch (_) {
+      return null;
     }
+  }
 
-    // Deduplicate by (name, platform) — API may return the same
-    // contest under different codes or across categories.
-    final seen = <String>{};
-    allContests.retainWhere((c) {
-      final key = '${c.platform.name}_${c.name}';
-      return seen.add(key);
-    });
-
-    // Load saved notification preferences
-    await _loadNotificationPrefs(allContests);
-
-    // Sort: upcoming first (by start time), then running, then past
-    allContests.sort((a, b) {
-      if (a.phase != b.phase) {
-        return a.phase.index.compareTo(b.phase.index);
-      }
-      return a.startTime.compareTo(b.startTime);
-    });
-
-    return allContests;
+  Future<ContestFeed> refresh(Platform platform) async {
+    final request = switch (platform) {
+      Platform.codeforces => _cfService.fetchContests(),
+      Platform.leetcode => _lcService.fetchContests(),
+      Platform.codechef => _ccService.fetchContests(),
+    };
+    final contests = await request.timeout(const Duration(seconds: 15));
+    final seen = <(String, DateTime)>{};
+    contests.retainWhere((c) => seen.add((c.name, c.startTime)));
+    contests.sort((a, b) => b.startTime.compareTo(a.startTime));
+    var past = 0;
+    contests.removeWhere((c) => c.isFinished && ++past > 10);
+    await _loadNotificationPrefs(contests);
+    final time = DateTime.now().toUtc();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _key(platform),
+      jsonEncode({'time': time.toIso8601String(), 'items': contests}),
+    );
+    return ContestFeed(contests, time);
   }
 
   /// Save notification preference for a contest.
