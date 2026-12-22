@@ -51,12 +51,18 @@ flutter test
 flutter build apk --release
 ```
 
-The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. The release build currently uses the development signing key. Configure a private release signing key before store distribution.
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Signed release builds read `android/key.properties` locally or `ANDROID_KEYSTORE_*` environment variables in CI; without them, local/PR checks fall back to the debug key. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidelines and release steps.
 
-[GitHub Actions](.github/workflows/flutter.yml) runs analysis, tests and a release build, then checks the Android widget bridge and notification scheduling on Android 11 and 15 emulators. To run the [Android integration test](integration_test/android_test.dart) locally, use a clean emulator. It replaces test reminders and the widget schedule.
+[GitHub Actions](.github/workflows/ci.yml) runs analysis, tests and a release build on pushes and PRs, and checks the Android widget bridge and notification scheduling on Android 11 and 15 emulators for pull requests, weekly schedules and manual runs. Tag-based Play Store releases run via [release.yml](.github/workflows/release.yml). To run the [Android integration test](integration_test/android_test.dart) locally, use a clean emulator. It replaces test reminders and the widget schedule.
 
 ```sh
 flutter test integration_test/android_test.dart -d emulator-5554
 ```
 
 The app uses Provider for state, shared preferences for local data, and an Android method channel for calendar drafts and launcher widgets. Space Grotesk is bundled under the [SIL Open Font License](assets/fonts/OFL.txt).
+
+## License
+
+CodeNeo is licensed under the [GNU General Public License v3.0](LICENSE).
+
+Third-party platform names and logos in `assets/logos/` remain the property of their respective owners (Codeforces, LeetCode and CodeChef) and are not covered by the GPLv3 license. CodeNeo is an independent project and is not affiliated with those platforms.

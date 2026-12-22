@@ -46,3 +46,8 @@ app.*.map.json
 native-android/
 /android/build/
 /android/.kotlin/
+
+# Android signing secrets
+*.jks
+*.keystore
+/android/key.properties
