@@ -4,7 +4,18 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - '*'
   - package-ecosystem: gradle
     directory: /android
     schedule:
       interval: monthly
+    groups:
+      android-toolchain:
+        patterns:
+          - 'gradle-wrapper'
+          - 'com.android.application'
+          - 'com.android.library'
+          - 'org.jetbrains.kotlin*'
