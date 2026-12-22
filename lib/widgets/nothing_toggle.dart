@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 
-/// Nothing OS-style toggle switch.
+/// Minimalist pill toggle switch.
 /// Monochrome, pill-shaped, mechanical feel.
 class NothingToggle extends StatelessWidget {
   final bool value;

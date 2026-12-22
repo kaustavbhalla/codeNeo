@@ -20,7 +20,7 @@ Track Codeforces, LeetCode & CodeChef contests, reminders, ratings & heatmaps.
 
 ### Full description *(max 4,000 chars)*
 ```
-CodeNeo brings your competitive programming schedule, ratings, and daily coding activity together in one clean, dark-mode Android app inspired by Nothing OS.
+CodeNeo brings your competitive programming schedule, ratings, and daily coding activity together in one clean, dark-mode Android app.
 
 UPCOMING CONTESTS IN ONE PLACE
 • Browse live and upcoming contests across Codeforces, LeetCode, and CodeChef

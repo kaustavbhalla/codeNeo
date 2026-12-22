@@ -1,5 +1,5 @@
 name: contest_tracker
-description: "CodeNeo: Track competitive programming contests across LeetCode, Codeforces & CodeChef with Nothing OS-inspired design"
+description: "CodeNeo: Track competitive programming contests across LeetCode, Codeforces & CodeChef"
 publish_to: 'none'
 version: 1.0.0+1
 
