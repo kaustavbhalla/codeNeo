@@ -105,7 +105,7 @@ https://kaustavbhalla.github.io/codeNeo/privacy-policy.html
 | **Government apps** | **No** |
 | **Advertising ID** | **No** |
 | **Data safety** | See Section 4 below |
-| **Exact alarm (`USE_EXACT_ALARM`)** | **Important:** See Section 6 below before submitting |
+| **Exact alarm (`USE_EXACT_ALARM`)** | Removed from manifest (`SCHEDULE_EXACT_ALARM` only — no declaration required) |
 
 ---
 
