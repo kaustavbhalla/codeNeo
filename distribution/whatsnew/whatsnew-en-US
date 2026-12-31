@@ -1,0 +1,1 @@
+• Fixed CodeChef submission totals failing to refresh when CodeChef returns an empty trailing "No Recent Activity" page.

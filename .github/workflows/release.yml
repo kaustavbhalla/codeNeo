@@ -71,6 +71,34 @@ jobs:
           echo "code=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           echo "Release version: $PUBSPEC_NAME+$BUILD_NUMBER"
 
+      - name: Validate release notes
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          whatsnew_dir = 'distribution/whatsnew'
+          notes_path = 'distribution/release-notes.md'
+          if not os.path.isfile(notes_path) or not open(notes_path, encoding='utf-8').read().strip():
+              sys.exit(f'::error::{notes_path} is missing or empty.')
+          if not os.path.isdir(whatsnew_dir):
+              sys.exit(f'::error::{whatsnew_dir} directory is missing.')
+          entries = sorted(os.listdir(whatsnew_dir))
+          if 'whatsnew-en-US' not in entries:
+              sys.exit('::error::distribution/whatsnew/whatsnew-en-US is required.')
+          pattern = re.compile(r'^whatsnew-[A-Za-z0-9-]+$')
+          for name in entries:
+              if not pattern.match(name):
+                  sys.exit(f'::error::Invalid filename in {whatsnew_dir}: {name} (expected whatsnew-<locale> with no extension).')
+              path = os.path.join(whatsnew_dir, name)
+              if not os.path.isfile(path):
+                  sys.exit(f'::error::Unexpected non-file entry in {whatsnew_dir}: {name}')
+              text = open(path, encoding='utf-8').read().strip()
+              if not text:
+                  sys.exit(f'::error::{path} is empty.')
+              if len(text) > 500:
+                  sys.exit(f'::error::{path} exceeds Google Play limit ({len(text)}/500 characters).')
+          print(f'Validated {len(entries)} Play release note file(s) and {notes_path}.')
+          PY
+
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -130,12 +158,13 @@ jobs:
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
           track: ${{ inputs.track || 'internal' }}
           mappingFile: build/app/outputs/mapping/release/mapping.txt
+          whatsNewDirectory: distribution/whatsnew
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: distribution/release-notes.md
           files: |
             build/app/outputs/bundle/release/app-release.aab
             build/app/outputs/flutter-apk/app-release.apk
