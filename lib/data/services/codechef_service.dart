@@ -358,7 +358,17 @@ class CodeChefService {
           total++;
           if (verdict == 'accepted') accepted++;
         }
-        if (pageCount > 0 && seen.length == before) return null;
+        if (pageCount > 0 && seen.length == before) {
+          final isTrailingEmpty =
+              page == pages - 1 &&
+              !content.contains('/viewsolution/') &&
+              !content.contains('page-next-active') &&
+              RegExp(
+                r"""title=['"]No Recent Activity['"]|>\s*No Recent Activity\s*<""",
+                caseSensitive: false,
+              ).hasMatch(content);
+          if (!isTrailingEmpty) return null;
+        }
       }
       return SubmissionStats(
         accepted: accepted,
